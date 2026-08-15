@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>nuwt — tell us what you ate, we'll show you what it did</title>
+<meta name="description" content="nuwt: tell us what you ate, we'll show you what it did.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400&display=swap" rel="stylesheet">
+<style>
+  /*
+    Deliberately neutral typography and color — no brand system applied.
+    Visual identity (color, imagery, layout personality) is intentionally
+    left for later; this build is content and structure only, matching
+    Website_Outline.html. Do not treat any color/font choice here as final.
+  */
+  :root {
+    --bg: #F8F7F3;
+    --text-1: #1a1a1a;
+    --text-2: #555555;
+    --border: #e2e2e2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-1);
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  section {
+    padding: 72px 0;
+  }
+  h1, h2 { font-weight: 600; letter-spacing: -0.01em; }
+  p { margin: 0 0 18px; font-size: 17px; color: var(--text-1); }
+  p:last-child { margin-bottom: 0; }
+
+  /* ── Hero ──
+     hero-1/hero-2 are real SVG exports (Affinity, 260813) — viewBox
+     1179×2556 (iPhone physical-pixel res). Both share the exact same
+     viewBox and background, and the U's on-canvas position was verified
+     to match between files (~505.8, 1296.0), so stacking at (0,0) and
+     crossfading opacity holds it visually still. Do not resize/reposition
+     either layer independently — that verified alignment breaks. */
+  #hero {
+    /* Height is NOT set explicitly — it's determined by .hero-media's
+       content (below), which is sized by width alone. Explicitly forcing
+       a viewport-height value here (100vh, dvh, or JS-measured) caused the
+       box to resize during normal scrolling, because Safari's toolbar
+       show/hide changes the visible height mid-scroll — confirmed by
+       Paul noticing the red debug outline visibly change size on scroll.
+       Anchoring to width instead of height avoids that entirely, since
+       width doesn't change when the toolbar shows/hides. */
+    /* Adds background-colored space above the content equal to exactly
+       whatever the device's Dynamic Island/status bar needs — reported
+       by iOS itself via env(), not measured or guessed. Requires
+       viewport-fit=cover (set in the meta viewport tag) to have any
+       effect; falls back to 0 on browsers without safe-area support. */
+    padding-top: env(safe-area-inset-top, 0px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative; /* anchors the scroll-cue below */
+  }
+  .hero-media {
+    /* Sized by width alone (100%, always stable) — height is a pure
+       consequence of aspect-ratio, never independently computed. This
+       is deliberately NOT trying to fit the currently-visible viewport
+       height, which is what caused the scroll-driven instability above. */
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1179 / 2556;
+    /* Static shift up — a fixed 8% of the box's OWN height, not tied to
+       the current visible viewport (that's what caused the scroll-jitter
+       bug earlier). Locked 2026-08-14 after checking 7/8/10% on device. */
+    transform: translateY(-8%);
+  }
+  /* Desktop/wide-viewport cap — without this, width:100% on a wide screen
+     produces an enormous, broken-looking hero (a 1440px-wide screen would
+     make the box over 3100px tall, since the aspect ratio is locked).
+     Only applies above phone-width viewports; mobile is untouched. */
+  @media (min-width: 600px) {
+    .hero-media {
+      max-width: 420px;
+    }
+  }
+  .hero-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    /* Slowed 2026-08-14 (was 1.4s) — Paul felt the original crossfade
+       resolved too fast. Timing is a matched pair with the JS hold delay
+       below; adjust both together. */
+    transition: opacity 2.5s ease;
+  }
+  .hero-layer svg { display: block; width: 100%; height: 100%; }
+  #hero-frame-1 { opacity: 1; }
+  #hero-frame-1.fade-out { opacity: 0; }
+  #hero-frame-2.fade-in { opacity: 1; }
+  .no-js #hero-frame-1 { opacity: 0; }
+  .no-js #hero-frame-2 { opacity: 1; }
+
+  /* ── Scroll cue ──
+     position:fixed, anchored to the actual VIEWPORT (not #hero's box,
+     which is taller than the visible screen) — this is what makes it
+     show immediately without scrolling. safe-area-inset-bottom keeps it
+     clear of the home indicator. */
+  .scroll-cue {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+    transform: translateX(-50%);
+    width: 28px;
+    height: 28px;
+    z-index: 5;
+    animation: scroll-cue-bounce 1.8s ease-in-out infinite;
+  }
+  /* Hidden once #hero scrolls out of view (see IntersectionObserver in
+     the script below) — display:none fully stops the animation too,
+     confirmed necessary since opacity alone would fight the bounce
+     keyframes. Paul confirmed it was still visible at the page footer. */
+  .scroll-cue.hidden {
+    display: none;
+  }
+  .scroll-cue svg { display: block; width: 100%; height: 100%; }
+  @keyframes scroll-cue-bounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.55; }
+    50% { transform: translateX(-50%) translateY(8px); opacity: 1; }
+  }
+
+  /* ── Sticky wordmark header ──
+     Catches at top:0 once the hero scrolls past — CSS position:sticky
+     does this natively, no JS/scroll-listener needed. viewBox is a tight
+     crop around just the wordmark (no tagline), computed from the same
+     transform math already verified for the hero SVGs — reuses the exact
+     path data, just a different viewing window onto the same coordinates. */
+  .sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    padding: 14px 24px;
+    display: flex;
+    justify-content: center;
+  }
+  .sticky-header svg {
+    display: block;
+    height: 56px; /* 200% of original 28px, per Paul's request */
+    width: auto;
+  }
+
+  /* ── Section labels ── */
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-bottom: 16px;
+  }
+
+  /* ── Team ── */
+  #team p { color: var(--text-2); }
+
+  /* ── Contact ── */
+  #contact form { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+  #contact label { font-size: 13px; color: var(--text-2); }
+  #contact input, #contact textarea {
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    width: 100%;
+  }
+  #contact textarea { min-height: 100px; resize: vertical; }
+  #contact button {
+    align-self: flex-start;
+    font: inherit;
+    font-weight: 600;
+    padding: 10px 22px;
+    /* Forest green — the exact value already verified in the wordmark's
+       "u" dot (#264930), not a new color pick. */
+    background: #264930;
+    color: #fff;
+    border: none;
+    border-radius: 999px; /* capsule */
+    cursor: pointer;
+  }
+
+  /* ── Footer ── */
+  footer {
+    padding: 32px 0 48px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+</style>
+</head>
+<body class="no-js">
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-media">
+    <!-- Frame 1: "not everyone, U" — decorative/transient, hidden from a11y tree -->
+    <div class="hero-layer" id="hero-frame-1" aria-hidden="true">
+      <svg width="100%" height="100%" viewBox="0 0 1179 2556" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+        <rect id="Screen-1-" serif:id="Screen 1 " x="0" y="0" width="1179" height="2556" style="fill:none;"/>
+        <g id="Screen-1-1" serif:id="Screen 1 ">
+          <rect x="0" y="0" width="1179" height="2556" style="fill:rgb(248,247,243);"/>
+          <g transform="matrix(0.375361,0,0,0.375361,-41.732854,830.966943)">
+            <g id="hero1-u">
+              <path d="M1700.404,1238.737C1700.404,1370.916 1591.637,1479.682 1459.459,1479.682C1327.28,1479.682 1218.514,1370.916 1218.514,1238.737L1218.514,1033.226C1220.017,1013.348 1236.792,997.793 1256.727,997.793C1277.75,997.793 1295.049,1015.092 1295.049,1036.115L1295.049,1238.737C1295.049,1328.93 1369.266,1403.147 1459.459,1403.147C1549.651,1403.147 1623.868,1328.93 1623.868,1238.737L1623.868,1033.226C1625.371,1013.348 1642.147,997.793 1662.081,997.793C1683.104,997.793 1700.403,1015.092 1700.404,1036.115L1700.404,1238.737Z" style="fill-rule:nonzero;"/>
+            </g>
+          </g>
+          <g transform="matrix(1,0,0,1,-171.346103,130)">
+            <g transform="matrix(60,0,0,60,772.109107,1013.699737)"></g>
+            <text x="364.019px" y="1013.7px" style="font-family:'Epilogue-Regular', 'Epilogue';font-size:60px;">no<tspan x="439.499px " y="1013.7px ">t</tspan> e<tspan x="518.489px 548.519px " y="1013.7px 1013.7px ">ve</tspan>ry<tspan x="640.889px " y="1013.7px ">o</tspan>ne,</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <!-- Frame 2: full wordmark + tagline — the real, accessible content -->
+    <div class="hero-layer" id="hero-frame-2">
+      <svg width="100%" height="100%" viewBox="0 0 1179 2556" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+        <rect id="Screen-2" serif:id="Screen 2" x="0" y="0" width="1179" height="2556" style="fill:none;"/>
+        <g id="Screen-21" serif:id="Screen 2">
+          <rect x="0" y="0" width="1179" height="2556" style="fill:rgb(248,247,243);"/>
+          <g id="hero2-wordmark" transform="matrix(0.531817,0,0,0.531817,-713.277793,1106.017388)">
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <path d="M1700.404,1238.737C1700.404,1370.916 1591.637,1479.682 1459.459,1479.682C1327.28,1479.682 1218.514,1370.916 1218.514,1238.737L1218.514,1033.226C1220.017,1013.348 1236.792,997.793 1256.727,997.793C1277.75,997.793 1295.049,1015.092 1295.049,1036.115L1295.049,1238.737C1295.049,1328.93 1369.266,1403.147 1459.459,1403.147C1549.651,1403.147 1623.868,1328.93 1623.868,1238.737L1623.868,1033.226C1625.371,1013.348 1642.147,997.793 1662.081,997.793C1683.104,997.793 1700.403,1015.092 1700.404,1036.115L1700.404,1238.737Z" style="fill-rule:nonzero;"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <path d="M686.111,1238.765C686.111,1106.586 794.877,997.82 927.056,997.82C1059.234,997.82 1168.001,1106.586 1168.001,1238.765L1168.001,1444.276C1166.497,1464.154 1149.722,1479.709 1129.787,1479.709C1108.765,1479.709 1091.465,1462.41 1091.465,1441.387L1091.465,1238.765C1091.465,1148.572 1017.248,1074.355 927.056,1074.355C836.863,1074.355 762.646,1148.572 762.646,1238.765L762.646,1444.276C761.143,1464.155 744.368,1479.71 724.433,1479.71C703.41,1479.71 686.111,1462.41 686.111,1441.387C686.111,1441.387 686.111,1238.765 686.111,1238.765Z" style="fill-rule:nonzero;"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <path d="M2338.622,1238.765L2338.622,942.478C2338.622,942.467 2338.622,942.456 2338.622,942.444C2338.622,921.451 2355.896,904.177 2376.889,904.177C2397.882,904.177 2415.157,921.451 2415.157,942.444C2415.157,942.456 2415.157,942.467 2415.157,942.478L2415.157,997.82L2541.299,997.82C2541.31,997.82 2541.321,997.82 2541.333,997.82C2562.326,997.82 2579.6,1015.094 2579.6,1036.087C2579.6,1057.081 2562.326,1074.355 2541.333,1074.355C2541.321,1074.355 2541.31,1074.355 2541.299,1074.355L2415.157,1074.355C2415.157,1074.355 2415.157,1238.765 2415.157,1238.765C2415.157,1328.957 2489.374,1403.174 2579.566,1403.174C2597.894,1403.174 2616.093,1400.11 2633.409,1394.108C2637.433,1392.716 2641.66,1392.006 2645.918,1392.006C2666.911,1392.006 2684.185,1409.28 2684.185,1430.273C2684.185,1446.528 2673.829,1461.089 2658.474,1466.423C2633.096,1475.219 2606.425,1479.71 2579.566,1479.71C2447.388,1479.71 2338.622,1370.943 2338.622,1238.765C2338.622,1238.765 2338.622,1238.765 2338.622,1238.765" style="fill-rule:nonzero;"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <path d="M2211.573,1326.278L2211.573,1036.088C2211.591,1015.107 2228.86,997.854 2249.841,997.854C2270.821,997.854 2288.09,1015.107 2288.108,1036.087C2288.108,1036.087 2288.108,1326.278 2288.108,1326.278C2288.108,1410.448 2218.847,1479.709 2134.677,1479.709C2090.617,1479.709 2048.626,1460.731 2019.513,1427.661C1990.4,1460.731 1948.408,1479.71 1904.349,1479.71C1820.179,1479.71 1750.917,1410.448 1750.917,1326.278L1750.917,1036.088C1750.936,1015.107 1768.205,997.854 1789.185,997.854C1810.165,997.854 1827.434,1015.107 1827.453,1036.087L1827.453,1326.278C1827.498,1368.431 1862.196,1403.092 1904.349,1403.092C1946.502,1403.092 1981.2,1368.431 1981.245,1326.278L1981.245,1036.088C1981.284,1015.121 1998.546,997.89 2019.513,997.89C2040.479,997.89 2057.742,1015.121 2057.78,1036.088L2057.78,1326.278C2057.78,1368.462 2092.493,1403.174 2134.677,1403.174C2176.861,1403.174 2211.573,1368.462 2211.573,1326.278" style="fill-rule:nonzero;"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <circle cx="927.1" cy="1239" r="96.44" style="fill:rgb(215,143,20);"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <circle cx="1459" cy="1239" r="96.44" style="fill:rgb(38,73,48);"/>
+            </g>
+            <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+              <circle cx="2580" cy="1239" r="96.44" style="fill:rgb(214,45,28);"/>
+            </g>
+          </g>
+          <g transform="matrix(1,0,0,1,-63.119094,-13)">
+            <text x="444.046px" y="1562.379px" style="font-family:'Epilogue-Regular', 'Epilogue';font-size:60px;">t<tspan x="469.366px " y="1562.379px ">e</tspan>ll us wha<tspan x="755.956px " y="1562.379px ">t</tspan> y<tspan x="826.756px " y="1562.379px ">o</tspan>u a<tspan x="952.756px 978.076px " y="1562.379px 1562.379px ">te</tspan>,</text>
+            <g transform="matrix(60,0,0,60,1033.155728,1623.878747)"></g>
+            <text x="285.046px" y="1623.879px" style="font-family:'Epilogue-Regular', 'Epilogue';font-size:60px;">w<tspan x="330.496px 367.786px " y="1623.879px 1623.879px ">e&apos;</tspan>ll sho<tspan x="530.596px " y="1623.879px ">w</tspan> y<tspan x="621.076px " y="1623.879px ">o</tspan>u wha<tspan x="829.936px " y="1623.879px ">t</tspan> it did.</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <!-- Scroll cue — points down, hints there's more below -->
+  <div class="scroll-cue" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 9L12 17L20 9" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+</section>
+
+<!-- Sticky wordmark header — catches at top:0 once the hero scrolls past -->
+<div class="sticky-header">
+  <svg viewBox="190 1145 805 270" xmlns="http://www.w3.org/2000/svg" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <g transform="matrix(0.531817,0,0,0.531817,-713.277793,1106.017388)">
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <path d="M1700.404,1238.737C1700.404,1370.916 1591.637,1479.682 1459.459,1479.682C1327.28,1479.682 1218.514,1370.916 1218.514,1238.737L1218.514,1033.226C1220.017,1013.348 1236.792,997.793 1256.727,997.793C1277.75,997.793 1295.049,1015.092 1295.049,1036.115L1295.049,1238.737C1295.049,1328.93 1369.266,1403.147 1459.459,1403.147C1549.651,1403.147 1623.868,1328.93 1623.868,1238.737L1623.868,1033.226C1625.371,1013.348 1642.147,997.793 1662.081,997.793C1683.104,997.793 1700.403,1015.092 1700.404,1036.115L1700.404,1238.737Z" style="fill-rule:nonzero;"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <path d="M686.111,1238.765C686.111,1106.586 794.877,997.82 927.056,997.82C1059.234,997.82 1168.001,1106.586 1168.001,1238.765L1168.001,1444.276C1166.497,1464.154 1149.722,1479.709 1129.787,1479.709C1108.765,1479.709 1091.465,1462.41 1091.465,1441.387L1091.465,1238.765C1091.465,1148.572 1017.248,1074.355 927.056,1074.355C836.863,1074.355 762.646,1148.572 762.646,1238.765L762.646,1444.276C761.143,1464.155 744.368,1479.71 724.433,1479.71C703.41,1479.71 686.111,1462.41 686.111,1441.387C686.111,1441.387 686.111,1238.765 686.111,1238.765Z" style="fill-rule:nonzero;"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <path d="M2338.622,1238.765L2338.622,942.478C2338.622,942.467 2338.622,942.456 2338.622,942.444C2338.622,921.451 2355.896,904.177 2376.889,904.177C2397.882,904.177 2415.157,921.451 2415.157,942.444C2415.157,942.456 2415.157,942.467 2415.157,942.478L2415.157,997.82L2541.299,997.82C2541.31,997.82 2541.321,997.82 2541.333,997.82C2562.326,997.82 2579.6,1015.094 2579.6,1036.087C2579.6,1057.081 2562.326,1074.355 2541.333,1074.355C2541.321,1074.355 2541.31,1074.355 2541.299,1074.355L2415.157,1074.355C2415.157,1074.355 2415.157,1238.765 2415.157,1238.765C2415.157,1328.957 2489.374,1403.174 2579.566,1403.174C2597.894,1403.174 2616.093,1400.11 2633.409,1394.108C2637.433,1392.716 2641.66,1392.006 2645.918,1392.006C2666.911,1392.006 2684.185,1409.28 2684.185,1430.273C2684.185,1446.528 2673.829,1461.089 2658.474,1466.423C2633.096,1475.219 2606.425,1479.71 2579.566,1479.71C2447.388,1479.71 2338.622,1370.943 2338.622,1238.765C2338.622,1238.765 2338.622,1238.765 2338.622,1238.765" style="fill-rule:nonzero;"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <path d="M2211.573,1326.278L2211.573,1036.088C2211.591,1015.107 2228.86,997.854 2249.841,997.854C2270.821,997.854 2288.09,1015.107 2288.108,1036.087C2288.108,1036.087 2288.108,1326.278 2288.108,1326.278C2288.108,1410.448 2218.847,1479.709 2134.677,1479.709C2090.617,1479.709 2048.626,1460.731 2019.513,1427.661C1990.4,1460.731 1948.408,1479.71 1904.349,1479.71C1820.179,1479.71 1750.917,1410.448 1750.917,1326.278L1750.917,1036.088C1750.936,1015.107 1768.205,997.854 1789.185,997.854C1810.165,997.854 1827.434,1015.107 1827.453,1036.087L1827.453,1326.278C1827.498,1368.431 1862.196,1403.092 1904.349,1403.092C1946.502,1403.092 1981.2,1368.431 1981.245,1326.278L1981.245,1036.088C1981.284,1015.121 1998.546,997.89 2019.513,997.89C2040.479,997.89 2057.742,1015.121 2057.78,1036.088L2057.78,1326.278C2057.78,1368.462 2092.493,1403.174 2134.677,1403.174C2176.861,1403.174 2211.573,1368.462 2211.573,1326.278" style="fill-rule:nonzero;"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <circle cx="927.1" cy="1239" r="96.44" style="fill:rgb(215,143,20);"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <circle cx="1459" cy="1239" r="96.44" style="fill:rgb(38,73,48);"/>
+      </g>
+      <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
+        <circle cx="2580" cy="1239" r="96.44" style="fill:rgb(214,45,28);"/>
+      </g>
+    </g>
+  </svg>
+</div>
+
+<!-- STORY -->
+<section id="story">
+  <div class="wrap">
+    <div class="eyebrow">The Story</div>
+    <p>nuwt started with a simple question: what if I could actually see what my own body does with what I eat — not guess, not count, just see it?</p>
+    <p>That question came from a real health condition, not a market study. Everything nuwt does traces back to it.</p>
+  </div>
+</section>
+
+<!-- PHILOSOPHY -->
+<section id="philosophy">
+  <div class="wrap">
+    <div class="eyebrow">The Philosophy</div>
+    <p>Your body is already telling you things. We just show it to you.</p>
+    <p>We don't guess, and we don't lecture. We show you your own evidence and let you decide.</p>
+    <p>There's no score to chase and no dashboard to fall behind on. Sometimes what we find is that you're fine — that's not a consolation prize, that's the point.</p>
+  </div>
+</section>
+
+<!-- PRIVACY FIRST -->
+<section id="privacy">
+  <div class="wrap">
+    <div class="eyebrow">Privacy First</div>
+    <p>We won't know your name. We won't ask your date of birth, your address, or anything else that identifies you.</p>
+    <p>Your health data belongs to you. We don't sell it. There are no advertisers and no data brokers in this picture.</p>
+    <p>Any payment happens through Apple, not us — we never see or store your card information.</p>
+  </div>
+</section>
+
+<!-- TEAM -->
+<section id="team">
+  <div class="wrap">
+    <div class="eyebrow">The Team</div>
+    <p>nuwt is built by a small, independent team. No investors to please, no engagement metrics to chase — just people trying to build something honest.</p>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="wrap">
+    <div class="eyebrow">Contact</div>
+    <p>Questions? Reach out.</p>
+    <!--
+      Interim submission method: mailto, so the form is genuinely
+      functional today with no backend dependency. Replace with the
+      real endpoint once hosting is chosen (e.g. Netlify Forms:
+      add data-netlify="true"; Formspree: set action to the form URL).
+    -->
+    <form action="mailto:hello@nuwt.ai" method="post" enctype="text/plain">
+      <div>
+        <label for="name">Name</label>
+        <input type="text" id="name" name="Name" required>
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <input type="email" id="email" name="Email" required>
+      </div>
+      <div>
+        <label for="message">Message</label>
+        <textarea id="message" name="Message" required></textarea>
+      </div>
+      <button type="submit">Send</button>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">nuwt LLC &nbsp;·&nbsp; &copy; 2026</div>
+</footer>
+
+<script>
+  document.body.classList.remove('no-js');
+  // Hold frame 1, then crossfade over 2.5s (CSS transition) — slowed
+  // 2026-08-14 (was 1s hold / 1.4s transition, ~2.4s total; then 1.8s/2.2s;
+  // now 2s/2.5s, ~4.5s total). Deliberately outside the old scroll-away
+  // budget — the scroll cue + sticky header (added same session)
+  // compensate for that.
+  setTimeout(function () {
+    document.getElementById('hero-frame-1').classList.add('fade-out');
+    document.getElementById('hero-frame-2').classList.add('fade-in');
+  }, 2000);
+
+  // Scroll cue only makes sense while the hero is actually visible.
+  // Switched from IntersectionObserver to a direct scroll-listener +
+  // getBoundingClientRect check (2026-08-14) — the observer version
+  // checked out in my own testing tool but Paul confirmed on his real
+  // phone it was still showing well into The Philosophy section, a real
+  // discrepancy, not a timing lag. This is a simpler, more directly
+  // verifiable mechanism: hidden once the hero's bottom edge has fully
+  // scrolled above the top of the screen.
+  var scrollCueEl = document.querySelector('.scroll-cue');
+  var heroEl = document.getElementById('hero');
+  function updateScrollCue() {
+    var heroBottom = heroEl.getBoundingClientRect().bottom;
+    scrollCueEl.classList.toggle('hidden', heroBottom <= 0);
+  }
+  window.addEventListener('scroll', updateScrollCue, { passive: true });
+  updateScrollCue();
+</script>
+
+</body>
+</html>
