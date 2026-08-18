@@ -95,9 +95,8 @@
     position: absolute;
     inset: 0;
     opacity: 0;
-    /* Slowed 2026-08-14 (was 1.4s) — Paul felt the original crossfade
-       resolved too fast. Timing is a matched pair with the JS hold delay
-       below; adjust both together. */
+    /* Timing is a matched pair with the JS hold delay below; adjust
+       both together. */
     transition: opacity 2.5s ease;
   }
   .hero-layer svg { display: block; width: 100%; height: 100%; }
@@ -106,6 +105,17 @@
   #hero-frame-2.fade-in { opacity: 1; }
   .no-js #hero-frame-1 { opacity: 0; }
   .no-js #hero-frame-2 { opacity: 1; }
+
+  /* ── Wordmark dots — sequential build-in ──
+     Dots stay invisible through the frame-2 crossfade (controlled
+     separately from .hero-layer's own opacity) and are revealed one at a
+     time via JS-added .dot-visible, timed in the script below. */
+  .hero-dot {
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .hero-dot.dot-visible { opacity: 1; }
+  .no-js .hero-dot { opacity: 1; }
 
   /* ── Scroll cue ──
      position:fixed, anchored to the actual VIEWPORT (not #hero's box,
@@ -164,9 +174,6 @@
     color: var(--text-2);
     margin-bottom: 16px;
   }
-
-  /* ── Team ── */
-  #team p { color: var(--text-2); }
 
   /* ── Contact ── */
   #contact form { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
@@ -245,13 +252,13 @@
               <path d="M2211.573,1326.278L2211.573,1036.088C2211.591,1015.107 2228.86,997.854 2249.841,997.854C2270.821,997.854 2288.09,1015.107 2288.108,1036.087C2288.108,1036.087 2288.108,1326.278 2288.108,1326.278C2288.108,1410.448 2218.847,1479.709 2134.677,1479.709C2090.617,1479.709 2048.626,1460.731 2019.513,1427.661C1990.4,1460.731 1948.408,1479.71 1904.349,1479.71C1820.179,1479.71 1750.917,1410.448 1750.917,1326.278L1750.917,1036.088C1750.936,1015.107 1768.205,997.854 1789.185,997.854C1810.165,997.854 1827.434,1015.107 1827.453,1036.087L1827.453,1326.278C1827.498,1368.431 1862.196,1403.092 1904.349,1403.092C1946.502,1403.092 1981.2,1368.431 1981.245,1326.278L1981.245,1036.088C1981.284,1015.121 1998.546,997.89 2019.513,997.89C2040.479,997.89 2057.742,1015.121 2057.78,1036.088L2057.78,1326.278C2057.78,1368.462 2092.493,1403.174 2134.677,1403.174C2176.861,1403.174 2211.573,1368.462 2211.573,1326.278" style="fill-rule:nonzero;"/>
             </g>
             <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
-              <circle cx="927.1" cy="1239" r="96.44" style="fill:rgb(215,143,20);"/>
+              <circle id="hero-dot-1" class="hero-dot" cx="927.1" cy="1239" r="96.44" style="fill:rgb(215,143,20);"/>
             </g>
             <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
-              <circle cx="1459" cy="1239" r="96.44" style="fill:rgb(38,73,48);"/>
+              <circle id="hero-dot-2" class="hero-dot" cx="1459" cy="1239" r="96.44" style="fill:rgb(38,73,48);"/>
             </g>
             <g transform="matrix(0.705809,0,0,0.705809,1262.736705,-517.18995)">
-              <circle cx="2580" cy="1239" r="96.44" style="fill:rgb(214,45,28);"/>
+              <circle id="hero-dot-3" class="hero-dot" cx="2580" cy="1239" r="96.44" style="fill:rgb(214,45,28);"/>
             </g>
           </g>
           <g transform="matrix(1,0,0,1,-63.119094,-13)">
@@ -304,7 +311,7 @@
 <section id="story">
   <div class="wrap">
     <div class="eyebrow">The Story</div>
-    <p>nuwt started with a simple question: what if I could actually see what my own body does with what I eat — not guess, not count, just see it?</p>
+    <p>nuwt started with a simple question: what if I could actually see what my own body does with what I eat? Not guess. Not count. Just see it.</p>
     <p>That question came from a real health condition, not a market study. Everything nuwt does traces back to it.</p>
   </div>
 </section>
@@ -315,7 +322,7 @@
     <div class="eyebrow">The Philosophy</div>
     <p>Your body is already telling you things. We just show it to you.</p>
     <p>We don't guess, and we don't lecture. We show you your own evidence and let you decide.</p>
-    <p>There's no score to chase and no dashboard to fall behind on. Sometimes what we find is that you're fine — that's not a consolation prize, that's the point.</p>
+    <p>There's no score to chase and no dashboard to fall behind on. Sometimes what we see is that you're fine. That's not a consolation prize, that's the point.</p>
   </div>
 </section>
 
@@ -325,7 +332,7 @@
     <div class="eyebrow">Privacy First</div>
     <p>We won't know your name. We won't ask your date of birth, your address, or anything else that identifies you.</p>
     <p>Your health data belongs to you. We don't sell it. There are no advertisers and no data brokers in this picture.</p>
-    <p>Any payment happens through Apple, not us — we never see or store your card information.</p>
+    <p>Any payment happens through Apple, not us. We never see or store your card information.</p>
   </div>
 </section>
 
@@ -333,7 +340,7 @@
 <section id="team">
   <div class="wrap">
     <div class="eyebrow">The Team</div>
-    <p>nuwt is built by a small, independent team. No investors to please, no engagement metrics to chase — just people trying to build something honest.</p>
+    <p>nuwt is built by a small, independent team. No investors to please, no engagement metrics to chase, just people trying to build something honest.</p>
   </div>
 </section>
 
@@ -372,15 +379,25 @@
 
 <script>
   document.body.classList.remove('no-js');
-  // Hold frame 1, then crossfade over 2.5s (CSS transition) — slowed
-  // 2026-08-14 (was 1s hold / 1.4s transition, ~2.4s total; then 1.8s/2.2s;
-  // now 2s/2.5s, ~4.5s total). Deliberately outside the old scroll-away
-  // budget — the scroll cue + sticky header (added same session)
-  // compensate for that.
+  // Hold frame 1, then crossfade over 2.5s (CSS transition).
   setTimeout(function () {
     document.getElementById('hero-frame-1').classList.add('fade-out');
     document.getElementById('hero-frame-2').classList.add('fade-in');
   }, 2000);
+
+  // Dots build in sequence starting at a fixed 3000ms — this now overlaps
+  // the crossfade above (which finishes at 4500ms: 2000ms hold + 2500ms
+  // transition), not synced to its completion. Each dot fades in 0.5s
+  // apart (yellow, green, red).
+  setTimeout(function () {
+    document.getElementById('hero-dot-1').classList.add('dot-visible');
+  }, 3000);
+  setTimeout(function () {
+    document.getElementById('hero-dot-2').classList.add('dot-visible');
+  }, 3500);
+  setTimeout(function () {
+    document.getElementById('hero-dot-3').classList.add('dot-visible');
+  }, 4000);
 
   // Scroll cue only makes sense while the hero is actually visible.
   // Switched from IntersectionObserver to a direct scroll-listener +
@@ -402,3 +419,4 @@
 
 </body>
 </html>
+
