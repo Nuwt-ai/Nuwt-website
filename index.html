@@ -349,13 +349,8 @@
   <div class="wrap">
     <div class="eyebrow">Contact</div>
     <p>Questions? Reach out.</p>
-    <!--
-      Interim submission method: mailto, so the form is genuinely
-      functional today with no backend dependency. Replace with the
-      real endpoint once hosting is chosen (e.g. Netlify Forms:
-      add data-netlify="true"; Formspree: set action to the form URL).
-    -->
-    <form action="mailto:paul@nuwt.ai" method="post" enctype="text/plain">
+    <form action="https://formspree.io/f/xjybjwwy" method="POST">
+      <input type="hidden" name="_subject" value="Nuwt.ai Contact Form Submission">
       <div>
         <label for="name">Name</label>
         <input type="text" id="name" name="Name" required>
